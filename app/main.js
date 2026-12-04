@@ -66,26 +66,30 @@
     });
     html += '</ul><p class="hint"><b>논문 기준</b> 규칙 5개를 모두 적은 지시문으로 만든 요약 120개는 전부 5/5였습니다' +
       (all ? '.' : '. 실패한 항목이 있다면 ① 지시문을 그대로 다시 넣어 재요청해 보세요.') + '</p>';
-    show(out, (r.truncated ? TRUNC : '') + html);
+    show(out, (r.truncated ? TRUNC : '') + (r.hint ? '<p class="warn">' + esc(r.hint) + '</p>' : '') + html);
   }, $('f-out')));
 
   /* ③ 핵심 정보 */
   $('k-run').addEventListener('click', safe(function () {
-    var r = C.keyFactRate($('k-src').value, $('k-sum').value), out = $('k-out');
+    var r = C.keyFactRate($('k-src').value, $('k-sum').value, $('k-extra').value), out = $('k-out');
     if (!r.ok) return show(out, '<p class="err">' + esc(r.error) + '</p>');
-    var groups = { '수치': [], '날짜': [], '기관명': [] };
+    var groups = { '수치': [], '날짜': [], '기관명': [], '명칭': [], '직접 추가': [] };
     r.facts.forEach(function (f) { groups[f.type].push(f); });
     var bar = function (label, v, cls) { return '<div class="bar ' + cls + '"><span>' + label + '</span><i style="--v:' + Math.min(100, v) + '%"></i><b>' + v.toFixed(1) + '%</b></div>'; };
-    var html = '<div class="score ' + (r.rate >= P.keyfactP0 ? 'good' : 'mid') + '"><b>' + r.rate.toFixed(1) + '<small>%</small></b><span>원문 핵심 정보 ' + r.total + '개 중 ' + r.included + '개가 요약에 들어 있습니다.</span></div>' +
-      '<div class="bars" aria-label="논문 평균과 비교">' + bar('이 요약', r.rate, 'me') + bar('논문 · 예시 없음', P.keyfactP0, 'ref') + bar('논문 · 예시 있음', P.keyfactP1, 'ref') + '</div>';
+    var main = r.paperRate != null ? r.paperRate : r.rate;
+    var html = '<div class="score ' + (main >= P.keyfactP0 ? 'good' : 'mid') + '"><b>' + main.toFixed(1) + '<small>%</small></b><span>' +
+      (r.paperRate != null ? '논문 기준(수치·날짜·기관명) 포함률입니다.' : '논문 기준 항목(수치·날짜·기관명)은 없어, 명칭·핵심어로 확인했습니다.') + '</span></div>' +
+      '<p class="sub">명칭·직접 추가 핵심어까지 합친 전체: ' + r.total + '개 중 ' + r.included + '개 (' + r.rate.toFixed(1) + '%)</p>';
+    if (r.paperRate != null) html += '<div class="bars" aria-label="논문 평균과 비교">' + bar('이 요약', r.paperRate, 'me') + bar('논문 · 예시 없음', P.keyfactP0, 'ref') + bar('논문 · 예시 있음', P.keyfactP1, 'ref') + '</div>';
     Object.keys(groups).forEach(function (k) {
       if (!groups[k].length) return;
-      html += '<h3>' + k + ' <small>' + groups[k].filter(function (f) { return f.included; }).length + '/' + groups[k].length + '</small></h3><ul class="chips">';
+      html += '<h3>' + k + ' <small>' + groups[k].filter(function (f) { return f.included; }).length + '/' + groups[k].length + '</small>' +
+        (groups[k][0].paper ? '' : '<span class="tag">논문 기준 밖 · 보조</span>') + '</h3><ul class="chips">';
       groups[k].forEach(function (f) { html += '<li class="' + (f.included ? 'in' : 'out') + '">' + esc(f.text) + '<span class="sr">' + (f.included ? ' 포함' : ' 빠짐') + '</span></li>'; });
       html += '</ul>';
     });
     html += '<p class="hint"><b>읽는 법</b> 논문에서 요약 하나에 담긴 핵심 정보는 평균 약 40%였고, 예시를 넣어도 차이는 +1.9%p(±5%p 이내)였습니다. ' +
-      '회색으로 표시된 항목 중 보고에 꼭 필요한 수치·날짜가 있다면 요약에 직접 넣으세요. "2만 4천"처럼 표기를 바꾼 경우는 빠진 것으로 표시될 수 있습니다.</p>';
+      '회색으로 표시된 항목 중 보고에 꼭 필요한 내용이 있다면 요약에 직접 넣으세요. 수치가 아닌 핵심 내용(사업명, 대상, 조건 등)은 위 칸에 핵심어로 추가하면 함께 확인합니다.</p>';
     show(out, (r.truncated ? TRUNC : '') + html);
   }, $('k-out')));
 
@@ -96,13 +100,13 @@
       if (k === 'prompt') $('p-src').value = EX.pressRelease;
       if (k === 'format-good') $('f-src').value = EX.goodSummary;
       if (k === 'format-bad') $('f-src').value = EX.badSummary;
-      if (k === 'facts') { $('k-src').value = EX.pressRelease; $('k-sum').value = EX.goodSummary; }
+      if (k === 'facts') { $('k-src').value = EX.pressRelease; $('k-sum').value = EX.goodSummary; $('k-extra').value = '무료 이용권, 안전교육, 대여소 위치 안내'; }
     });
   });
   document.querySelectorAll('[data-clear]').forEach(function (b) {
     b.addEventListener('click', function () {
       var sec = $(b.getAttribute('data-clear'));
-      sec.querySelectorAll('textarea').forEach(function (t) { t.value = ''; });
+      sec.querySelectorAll('textarea, input[type=text]').forEach(function (t) { t.value = ''; });
       sec.querySelectorAll('.result').forEach(function (r) { r.hidden = true; });
     });
   });

@@ -38,20 +38,24 @@
   }
   function len(s) { return Array.from(s).length; } // 글자 수(이모지·한글 1자)
 
+  /* 앱이 덧붙이는 출력 요청 1줄(논문 지시문 아님): 채팅 화면에서 복사할 때 ##·- 기호가 사라지는 문제 방지 */
+  var OUTPUT_LINE = '(출력 요청) 답변은 그대로 복사할 수 있도록 마크다운 원문을 코드 블록(```) 안에 넣어 주세요.';
+
   function buildPrompt(opts) {
     opts = opts || {};
-    var p = BASE_PROMPT;
+    var p = BASE_PROMPT + '\n\n' + OUTPUT_LINE;
     var ex = str(opts.example).trim();
     if (opts.withExample && ex) p += '\n\n아래는 형식 예시입니다.\n\n' + ex;
     p += '\n\n[보도자료]\n' + (str(opts.pressRelease).trim() || '(여기에 보도자료 본문을 붙여 넣으세요)');
     return p;
   }
 
-  /* 요약을 헤더 기준으로 나눔: [{name, body}] */
-  function sections(text) {
+  /* 요약을 헤더 기준으로 나눔: [{name, body}]. plain=true면 ## 없이 헤더 이름만 있는 줄로 나눔 */
+  var PLAIN_HEAD = /^\s*(?:\*\*)?\s*(제목|배경|핵심\s*내용|시사점)\s*(?:\*\*)?\s*:?\s*$/;
+  function sections(text, plain) {
     var out = [], cur = null;
     text.split('\n').forEach(function (line) {
-      var m = line.match(/^\s*##\s*(.+?)\s*$/);
+      var m = plain ? line.match(PLAIN_HEAD) : line.match(/^\s*##\s*(.+?)\s*$/);
       if (m) { cur = { name: m[1].replace(/\s+/g, ' '), body: [] }; out.push(cur); }
       else if (cur) cur.body.push(line);
     });
@@ -69,9 +73,12 @@
 
   /* 형식 규칙 5개 채점(논문 II-4-가) */
   function checkFormat(input) {
-    var c = clean(input), text = c.text.trim();
+    var c = clean(input);
+    // 코드 블록 울타리(```)는 요약 내용이 아니므로 제외
+    var text = c.text.split('\n').filter(function (l) { return !/^\s*```/.test(l); }).join('\n').trim();
     if (!text) return { ok: false, error: '요약 내용을 붙여 넣어 주세요.', items: [], passed: 0, total: 5, rate: 0, length: 0, truncated: c.truncated };
-    var secs = sections(text);
+    var secs = sections(text, false), plain = false;
+    if (!secs.length) { var alt = sections(text, true); if (alt.length) { secs = alt; plain = true; } }
     var names = secs.map(function (s) { return s.name; });
     var idx = HEADERS.map(function (h) { return names.indexOf(h); });
     var missing = HEADERS.filter(function (h, i) { return idx[i] < 0; });
@@ -84,8 +91,8 @@
     var total = len(text);
 
     var items = [
-      { id: 'headers', label: '헤더 4개를 순서대로', pass: ordered,
-        detail: missing.length ? '빠진 헤더: ' + missing.map(function (h) { return '## ' + h; }).join(', ')
+      { id: 'headers', label: '헤더 4개를 순서대로', pass: ordered && !plain,
+        detail: plain ? '## 기호가 없습니다(헤더 이름만 있음)' : missing.length ? '빠진 헤더: ' + missing.map(function (h) { return '## ' + h; }).join(', ')
           : (ordered ? '## 제목 → 배경 → 핵심 내용 → 시사점' : '헤더 순서가 다릅니다: ' + names.join(' → ')) },
       { id: 'title', label: '제목 30자 이내', pass: !!titleText && len(titleText) <= 30,
         detail: titleText ? len(titleText) + '자' + (len(titleText) > 30 ? ' (' + (len(titleText) - 30) + '자 초과)' : '') : '제목이 비어 있습니다' },
@@ -97,7 +104,8 @@
         detail: total + '자' + (total > 500 ? ' (' + (total - 500) + '자 초과)' : '') }
     ];
     var passed = items.filter(function (i) { return i.pass; }).length;
-    return { ok: true, items: items, passed: passed, total: 5, rate: Math.round(passed / 5 * 1000) / 10, length: total, truncated: c.truncated };
+    var hint = plain || !secs.length ? 'AI 채팅 화면에서 복사하면 ## 같은 마크다운 기호가 사라질 수 있습니다. ① 지시문(마크다운 원문을 코드 블록으로 출력 요청)으로 다시 요청한 뒤, 코드 블록의 복사 버튼으로 복사해 붙여 넣으세요.' : '';
+    return { ok: true, items: items, passed: passed, total: 5, rate: Math.round(passed / 5 * 1000) / 10, length: total, truncated: c.truncated, plain: plain, hint: hint };
   }
 
   /* 핵심 정보 추출(논문 II-4-나: 수치와 단위, 날짜, 기관명) */
@@ -125,20 +133,42 @@
     return { dates: uniq(dates), numbers: uniq(nums), orgs: uniq(orgs) };
   }
 
-  /* 핵심 정보 포함률: 원문 항목 중 요약에 그대로 들어간 비율 */
-  function keyFactRate(original, summary) {
+  /* 논문 정의 밖의 보조 항목: 따옴표 속 짧은 명칭(사업명·제품명 등) */
+  var NAME_RE = /[‘'“"「『]([^‘’'“”"「」『』\n]{2,20})[’'”"」』]/g;
+  function quotedNames(t) {
+    var out = [], m;
+    NAME_RE.lastIndex = 0;
+    while ((m = NAME_RE.exec(t))) out.push(m[1]);
+    return uniq(out);
+  }
+  function keywords(extra) {
+    return uniq(str(extra).split(/[,\n，、]/).map(function (x) { return x.trim(); }).filter(function (x) { return x.length >= 1 && x.length <= 40; })).slice(0, 30);
+  }
+
+  /* 핵심 정보 포함률: 원문 항목 중 요약에 그대로 들어간 비율.
+     paperRate = 논문 기준(수치·날짜·기관명), rate = 명칭·직접 추가 핵심어까지 포함한 전체 */
+  function keyFactRate(original, summary, extra) {
     var o = clean(original), s = clean(summary);
     if (!o.text.trim()) return { ok: false, error: '원문 보도자료를 붙여 넣어 주세요.' };
     if (!s.text.trim()) return { ok: false, error: '요약을 붙여 넣어 주세요.' };
-    var f = extractKeyFacts(o.text), sn = norm(s.text), facts = [];
+    var f = extractKeyFacts(o.text), sn = norm(s.text), facts = [], seen = {};
+    function add(type, x, paper) {
+      var k = norm(x); if (!k || seen[k]) return; seen[k] = 1;
+      facts.push({ type: type, text: x, paper: paper, included: sn.indexOf(k) >= 0 });
+    }
     [['numbers', '수치'], ['dates', '날짜'], ['orgs', '기관명']].forEach(function (pair) {
-      f[pair[0]].forEach(function (x) { facts.push({ type: pair[1], text: x, included: sn.indexOf(norm(x)) >= 0 }); });
+      f[pair[0]].forEach(function (x) { add(pair[1], x, true); });
     });
-    if (!facts.length) return { ok: false, error: '원문에서 수치·날짜·기관명을 찾지 못했습니다. 보도자료 본문 전체를 붙여 넣었는지 확인해 주세요.' };
+    quotedNames(o.text).forEach(function (x) { add('명칭', x, false); });
+    keywords(extra).forEach(function (x) { add('직접 추가', x, false); });
+    if (!facts.length) return { ok: false, error: '원문에서 수치·날짜·기관명·명칭을 찾지 못했습니다. 아래 칸에 꼭 들어가야 할 핵심어를 직접 추가해 보세요.' };
+    var pct = function (arr) { return arr.length ? Math.round(arr.filter(function (x) { return x.included; }).length / arr.length * 1000) / 10 : null; };
+    var paper = facts.filter(function (x) { return x.paper; });
     var hit = facts.filter(function (x) { return x.included; }).length;
-    return { ok: true, facts: facts, included: hit, total: facts.length, rate: Math.round(hit / facts.length * 1000) / 10, truncated: o.truncated || s.truncated };
+    return { ok: true, facts: facts, included: hit, total: facts.length, rate: pct(facts), paperRate: pct(paper), paperTotal: paper.length,
+      truncated: o.truncated || s.truncated };
   }
 
-  return { BASE_PROMPT: BASE_PROMPT, PAPER: PAPER, MAX_INPUT: MAX_INPUT, buildPrompt: buildPrompt, checkFormat: checkFormat,
+  return { BASE_PROMPT: BASE_PROMPT, OUTPUT_LINE: OUTPUT_LINE, PAPER: PAPER, MAX_INPUT: MAX_INPUT, buildPrompt: buildPrompt, checkFormat: checkFormat,
     extractKeyFacts: extractKeyFacts, keyFactRate: keyFactRate, _norm: norm };
 });

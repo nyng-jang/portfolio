@@ -38,6 +38,7 @@
     <label class="check"><input type="checkbox" id="p-ex"> 형식 예시 1개도 함께 넣기</label>
     <div class="note" id="p-note" role="note">
       <b>논문 결과</b> 규칙을 지시문에 모두 적으면, 예시가 없어도 형식 준수율은 <b>100%</b>였습니다(예시 없음·있음 모두 100%).
+      <br><b>앱 추가</b> 마지막 "(출력 요청)" 한 줄은 앱이 덧붙인 문장입니다. 채팅 화면에서 복사할 때 ##·- 같은 마크다운 기호가 사라지지 않도록 코드 블록으로 받게 합니다. 규칙 5개는 논문 지시문 그대로입니다.
       <span id="p-note-ex" hidden> 예시를 넣으면 형식은 그대로이고 <b>문체와 길이가 예시를 따라갑니다</b>: 마침표로 끝나는 글머리 0/272 → 250/250, 평균 길이 +32.8자.</span>
     </div>
     <div class="actions">
@@ -69,11 +70,13 @@
   <!-- ③ 핵심 정보 -->
   <section id="facts" class="panel" role="tabpanel" aria-labelledby="tab-facts" hidden>
     <h2>원문의 핵심 정보가 요약에 남았는지 확인합니다</h2>
-    <p class="lead">원문에서 수치·날짜·기관명을 자동으로 뽑아, 요약에 그대로 들어 있는지 하나씩 대조합니다. 공백과 쉼표 차이는 무시합니다.</p>
+    <p class="lead">원문에서 수치·날짜·기관명(논문 기준)과 따옴표 속 명칭을 자동으로 뽑아, 요약에 그대로 들어 있는지 하나씩 대조합니다. 꼭 들어가야 할 핵심어는 직접 추가할 수 있습니다. 공백과 쉼표 차이는 무시합니다.</p>
     <div class="two">
       <label class="field"><span>원문 보도자료</span><textarea id="k-src" rows="10" placeholder="원문 보도자료를 붙여 넣으세요."></textarea></label>
       <label class="field"><span>AI가 만든 요약</span><textarea id="k-sum" rows="10" placeholder="요약을 붙여 넣으세요."></textarea></label>
     </div>
+    <label class="field"><span>꼭 들어가야 할 핵심어 <small class="opt">선택 · 쉼표로 구분</small></span>
+      <input id="k-extra" type="text" placeholder="예: 무료 이용권, 안전교육"></label>
     <div class="actions">
       <button class="primary" id="k-run">대조하기</button>
       <button class="ghost" data-fill="facts">예시 넣기</button>

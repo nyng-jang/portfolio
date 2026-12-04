@@ -28,8 +28,8 @@ main{max-width:980px;margin:0 auto;padding:24px 20px 64px}
 .panel h2{margin:0;font-size:clamp(1.5rem,3vw,2rem);line-height:1.3;letter-spacing:-.025em}
 .lead{margin:8px 0 28px;color:var(--sub)}
 .field{display:block;margin:0 0 16px}.field>span{display:block;margin:0 0 8px;font-size:14px;font-weight:600}
-textarea{width:100%;padding:14px 16px;border:1px solid #d2d2d7;border-radius:14px;background:#fff;font:15px/1.65 var(--font);color:var(--ink);resize:vertical}
-textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+input[type=text],textarea{width:100%;padding:14px 16px;border:1px solid #d2d2d7;border-radius:14px;background:#fff;font:15px/1.65 var(--font);color:var(--ink);resize:vertical}
+input[type=text]:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
 textarea[readonly]{background:var(--alt)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}.check input{width:20px;height:20px;accent-color:var(--accent)}
@@ -66,3 +66,6 @@ footer{max-width:980px;margin:0 auto;padding:0 20px 56px;font-size:13px;color:va
 @media (max-width:720px){.panel{padding:28px 20px}.two{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.steps a{flex-direction:row;justify-content:flex-start;gap:12px;padding:14px 16px}.steps b{margin:0}.steps small{margin-left:auto}
   .tabs{width:100%}.tabs button{flex:1;padding:0 8px;font-size:14px}.checks li{grid-template-columns:28px 1fr}.det{grid-column:2;text-align:left}.bar{grid-template-columns:96px 1fr 54px;font-size:13px}.topbar .bar-title{display:none}.score span{font-size:17px}.hero{padding-top:48px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.opt{font-weight:400;color:var(--sub);margin-left:6px}
+.sub{margin:-12px 0 20px;font-size:15px;color:var(--sub)}
+.tag{font-size:12px;font-weight:500;color:var(--sub);margin-left:6px}
